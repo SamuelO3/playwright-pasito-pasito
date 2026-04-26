@@ -1,29 +1,34 @@
 import pytest
-from playwright.sync_api import Page
+from playwright.sync_api import Page, sync_playwright
 from urllib.parse import quote
 
 from data import LOGIN_URL, EMAIL, PASSWORD
 
 
-@pytest.fixture
-def login(page: Page):
-    # Abrir página de login
-    page.goto(LOGIN_URL)
-    
-    # Llenar formulario
-    page.get_by_placeholder("ejemplo@correo.com").fill(EMAIL)
-    page.get_by_placeholder("••••••••").fill(PASSWORD)
-    
-    # Hacer clic en el botón
-    page.get_by_role("button", name="Iniciar sesión").click()
-    
-    # Esperar que cargue el panel
-    page.wait_for_url("http://127.0.0.1:8000/admin")
-    
-    return page
+@pytest.fixture(scope="module")
+def browser_context():
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=False)
+        context = browser.new_context()
+        page = context.new_page()
+
+        # viaja al Login
+        page.goto(LOGIN_URL)
+
+        # Llenar el formulario de login e iniciar sesion
+        page.get_by_placeholder("ejemplo@correo.com").fill(EMAIL)
+        page.get_by_placeholder("••••••••").fill(PASSWORD)
+        page.get_by_role("button", name="Iniciar sesión").click()
+        
+        # Carga la pagina
+        page.wait_for_url("**/admin**")
+
+        #comparte el mismo page para todos los test
+        yield page
+
+        browser.close()
 
 def go_to_news(page):
-    #
     page.click("#app > header > div > div > nav > a:nth-child(1)")
     page.wait_for_url("**/news**")
 
